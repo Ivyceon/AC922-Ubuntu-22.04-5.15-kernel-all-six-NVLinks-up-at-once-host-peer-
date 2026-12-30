@@ -1,0 +1,23 @@
+--- a/nvidia/nv.c
++++ b/nvidia/nv.c
+@@ -3080,6 +3080,20 @@
+     NvU64 new_mask = (((NvU64)1) << phys_addr_bits) - 1;
+ 
+     nvl->dma_dev.addressable_range.limit = start_addr + new_mask;
++    /* --- NPU-DIAG PATCH BEGIN --- */
++    nv_printf(NV_DBG_ERRORS,
++        "NVRM: npu-diag: bits=%u start=0x%llx limit=0x%llx tce_bypass=%d\n",
++        phys_addr_bits, (unsigned long long)start_addr,
++        (unsigned long long)nvl->dma_dev.addressable_range.limit,
++        (int)nvl->tce_bypass_enabled);
++    if ((start_addr >= (1ULL << 59)) && (phys_addr_bits < 47))
++    {
++        nvl->dma_dev.addressable_range.limit = start_addr + ((1ULL << 47) - 1);
++        nv_printf(NV_DBG_ERRORS,
++            "NVRM: npu-diag: widened NVLink window to 0x%llx\n",
++            (unsigned long long)nvl->dma_dev.addressable_range.limit);
++    }
++    /* --- NPU-DIAG PATCH END --- */
+ 
+     /*
+      * The only scenario in which we definitely should not update the DMA mask

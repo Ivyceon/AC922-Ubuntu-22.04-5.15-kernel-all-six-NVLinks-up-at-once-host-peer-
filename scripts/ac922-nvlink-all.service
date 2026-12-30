@@ -1,0 +1,17 @@
+[Unit]
+Description=AC922 train all 6 NVLinks with 550 driver (EnableUserNUMAManagement=1 -> reload default)
+After=local-fs.target systemd-modules-load.service
+# Start before any service that opens the GPU / loads the nvidia driver.
+# Add your own units here if needed, e.g.:
+# Before=display-manager.service my-gpu-service.service
+Before=display-manager.service ac922-gpu-keepopen.service
+ConditionPathExists=/usr/local/bin/ac922-nvlink-all.sh
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/ac922-nvlink-all.sh
+TimeoutStartSec=120
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target

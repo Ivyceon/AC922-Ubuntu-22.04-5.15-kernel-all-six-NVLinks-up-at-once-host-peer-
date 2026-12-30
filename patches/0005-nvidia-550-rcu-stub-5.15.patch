@@ -1,0 +1,12 @@
+--- a/nvidia/nv-vtophys.c
++++ b/nvidia/nv-vtophys.c
+@@ -36,3 +36,9 @@
+         "NVRM: can't translate address in %s()!\n", __FUNCTION__);
+     return 0;
+ }
++
++
++/* ppc64el stub: kernel exports rcu_read_unlock_strict as GPL-only */
++void rcu_read_unlock_strict(void)
++{
++}

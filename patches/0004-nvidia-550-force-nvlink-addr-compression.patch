@@ -1,0 +1,15 @@
+--- a/nvidia/nv-pci.c
++++ b/nvidia/nv-pci.c
+@@ -465,6 +465,12 @@
+     nvl->numa_info.node_id = NUMA_NO_NODE;
+ 
+     nv_init_ibmnpu_info(nv);
++    /* NPU-DIAG: force NVLink DMA address compression when NPU present */
++    if (nvl->npu != NULL)
++    {
++        nvl->dma_dev.nvlink = NV_TRUE;
++        nv_printf(NV_DBG_ERRORS, "NVRM: npu-diag: forced dma_dev.nvlink=TRUE\n");
++    }
+ 
+     nv_init_coherent_link_info(nv);
+ 

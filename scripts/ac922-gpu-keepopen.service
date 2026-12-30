@@ -1,0 +1,14 @@
+[Unit]
+Description=AC922 GPU keep-open holder (no per-poll adapter init on NPU kernel)
+After=local-fs.target systemd-modules-load.service ac922-nvlink-all.service
+Before=display-manager.service
+ConditionPathExists=/usr/local/bin/ac922-gpu-keepopen.sh
+
+[Service]
+Type=simple
+ExecStart=/usr/local/bin/ac922-gpu-keepopen.sh
+Restart=always
+RestartSec=2
+
+[Install]
+WantedBy=multi-user.target

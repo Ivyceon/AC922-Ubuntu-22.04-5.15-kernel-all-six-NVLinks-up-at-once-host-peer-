@@ -1,0 +1,83 @@
+--- a/nvidia/ibmnpu_linux.h
++++ b/nvidia/ibmnpu_linux.h
+@@ -25,6 +25,7 @@
+ #define _IBMNPU_LINUX_H_
+ 
+ #include <linux/types.h>
++#include <linux/mutex.h>
+ 
+ #include "nvlink_common.h"
+ 
+@@ -36,6 +37,7 @@
+ typedef struct ibmnpu_brick_info_s {
+     struct pci_dev  *dev;
+     nvlink_pci_info  pci_info;
++    struct mutex     init_lock;
+     NvBool           registered;
+ } ibmnpu_brick_info_t;
+ 
+--- a/nvidia/ibmnpu_linux.c
++++ b/nvidia/ibmnpu_linux.c
+@@ -374,6 +374,7 @@
+     }
+ 
+     brick_info->dev = dev;
++    mutex_init(&brick_info->init_lock);
+ 
+     rc = ibmnpu_brick_load_pci_bar_info(brick_info);
+     if (rc)
+@@ -586,8 +587,14 @@
+         return NVL_ERR_INVALID_STATE;
+     }
+ 
++    /* Serialize init/unregister per brick: concurrent GPU opens/closes
++     * (nvidia-smi, NVML telemetry, CUDA) can otherwise race on registered
++     * and tear down a brick another opener is using. */
++    mutex_lock(&brick_info->init_lock);
++
+     if (brick_info->registered)
+     {
++        mutex_unlock(&brick_info->init_lock);
+         return NVL_SUCCESS;
+     }
+ 
+@@ -602,6 +609,7 @@
+     {
+         nvlink_print(NVLINK_DBG_SETUP,
+             "IBMNPU: No GPU is associated to this brick, skipping.\n");
++        mutex_unlock(&brick_info->init_lock);
+         return retval;
+     }
+ 
+@@ -609,6 +617,7 @@
+     {
+         nvlink_print(NVLINK_DBG_ERRORS,
+             "IBMNPU: Failed to register NPU device (%d)\n", retval);
++        mutex_unlock(&brick_info->init_lock);
+         return retval;
+     }
+ 
+@@ -620,10 +629,12 @@
+             "Failed to initialize NPU device " NV_PCI_DEV_FMT " : %d\n",
+             NV_PCI_DEV_FMT_ARGS(dev), retval);
+         ibmnpu_lib_unregister_device(dev);
++        mutex_unlock(&brick_info->init_lock);
+         return retval;
+     }
+ 
+     brick_info->registered = NV_TRUE;
++    mutex_unlock(&brick_info->init_lock);
+ 
+     return NVL_SUCCESS;
+ }
+@@ -632,8 +643,10 @@
+ {
+     ibmnpu_brick_info_t *brick_info = pci_get_drvdata(dev);
+ 
++    mutex_lock(&brick_info->init_lock);
+     ibmnpu_lib_unregister_device(dev);
+     brick_info->registered = NV_FALSE;
++    mutex_unlock(&brick_info->init_lock);
+ }
+ 
+ NvlStatus ibmnpu_lib_load
